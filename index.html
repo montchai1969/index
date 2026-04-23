@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blood Bank Dashboard — ธนาคารเลือด</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#0b0f1a;--surface:#111827;--s2:#1a2235;--border:#1f2d42;--red:#e53e3e;--red-d:rgba(229,62,62,.15);--red-g:rgba(229,62,62,.4);--amber:#f6ad55;--green:#48bb78;--blue:#4299e1;--blue-d:rgba(66,153,225,.12);--text:#e2e8f0;--dim:#718096;--muted:#4a5568;--mono:'Space Mono',monospace;--sans:'Sarabun',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6;min-height:100vh}
+.hdr{background:linear-gradient(135deg,#0f1825,#1a0a0a);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:200}
+.hdr-icon{width:38px;height:38px;background:var(--red);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 18px var(--red-g);flex-shrink:0}
+.hdr h1{font-size:17px;font-weight:700;color:#fff}.hdr p{font-size:11px;color:var(--dim);font-family:var(--mono)}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.tw2{display:flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:6px 12px}
+.tw2 label{font-size:11px;color:var(--dim);white-space:nowrap}
+.tw2 input{background:transparent;border:none;color:var(--amber);font-family:var(--mono);font-size:14px;font-weight:700;width:48px;outline:none;text-align:center}
+.nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;display:flex;gap:2px;overflow-x:auto}
+.nb{padding:13px 18px;background:none;border:none;color:var(--dim);font-family:var(--sans);font-size:14px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s}
+.nb:hover{color:var(--text)}.nb.on{color:var(--red);border-bottom-color:var(--red)}
+.main{padding:24px 28px;max-width:1400px;margin:0 auto}
+.pane{display:none}.pane.on{display:block}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;margin-bottom:24px}
+.kcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;position:relative;overflow:hidden}
+.kcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kcard.kr::before{background:var(--red)}.kcard.kb::before{background:var(--blue)}.kcard.kg::before{background:var(--green)}.kcard.ka::before{background:var(--amber)}
+.kl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.kv{font-size:26px;font-weight:700;font-family:var(--mono);line-height:1.1}
+.ks{font-size:11px;color:var(--dim);margin-top:3px}.kt{font-size:11px;margin-top:3px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:18px;margin-bottom:24px}
+.ccard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px}
+.ccard.full{grid-column:1/-1}
+.ctitle{font-size:13px;font-weight:600;margin-bottom:2px}.csub{font-size:11px;color:var(--dim);margin-bottom:12px}
+.cwrap{position:relative;height:250px}.cwrap.tall{height:320px}
+.leg{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.leg-i{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.leg-d{width:24px;height:3px;border-radius:2px;flex-shrink:0}
+.leg-dd{width:24px;height:0;border-top:2px dashed;flex-shrink:0}
+.tw{overflow-x:auto;border-radius:8px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{background:var(--s2)}
+th{padding:10px 14px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--border)}
+tr:hover td{background:var(--s2)}
+.badge{display:inline-flex;align-items:center;justify-content:center;padding:2px 9px;border-radius:99px;font-family:var(--mono);font-size:11px;font-weight:700;min-width:52px}
+.bg{background:rgba(72,187,120,.14);color:var(--green)}.bw{background:rgba(246,173,85,.14);color:var(--amber)}.br{background:rgba(229,62,62,.14);color:var(--red)}.bn{background:var(--s2);color:var(--muted)}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:600}
+.tg{background:rgba(72,187,120,.12);color:var(--green)}.ta{background:rgba(246,173,85,.12);color:var(--amber)}.tr2{background:var(--red-d);color:var(--red)}.tb{background:var(--blue-d);color:var(--blue)}
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.st{font-size:15px;font-weight:600}.ss{font-size:12px;color:var(--dim)}
+.fbar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.fbar input[type=text]{padding:7px 12px;font-size:12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);width:200px;font-family:var(--sans);outline:none}
+.fbar input:focus{border-color:var(--red)}
+.fbtn{padding:7px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--dim);font-size:11px;font-family:var(--sans);cursor:pointer;transition:all .15s;font-weight:600}
+.fbtn.on{background:var(--red-d);border-color:var(--red);color:var(--red)}.fbtn:hover:not(.on){color:var(--text)}
+.ygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:24px}
+.ycard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.yn{font-family:var(--mono);font-size:20px;font-weight:700}.ysub{font-size:11px;color:var(--dim);margin-bottom:14px}
+.yrow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid var(--border)}
+.yrl{font-size:12px;color:var(--dim)}.yrv{font-family:var(--mono);font-size:13px;font-weight:600}
+.fcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:28px;max-width:640px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fgrp{display:flex;flex-direction:column;gap:5px}.fgrp.full{grid-column:1/-1}
+label{font-size:11px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.07em}
+input[type=date],input[type=number],select{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 12px;font-family:var(--sans);font-size:13px;outline:none;transition:border-color .2s;width:100%}
+input:focus,select:focus{border-color:var(--red)}
+.rb-grp{display:flex;gap:10px}
+.rb{flex:1;padding:9px;text-align:center;background:var(--bg);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;transition:all .2s;color:var(--dim)}
+.rb.sj{background:var(--blue-d);border-color:var(--blue);color:var(--blue)}.rb.sp{background:var(--red-d);border-color:var(--red);color:var(--red)}
+.bsub{background:var(--red);color:#fff;border:none;border-radius:8px;padding:11px 24px;font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;box-shadow:0 4px 14px var(--red-g)}
+.bsub:hover{opacity:.85;transform:translateY(-1px)}
+.ff{margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.toast{display:none;background:rgba(72,187,120,.13);color:var(--green);border:1px solid rgba(72,187,120,.3);padding:8px 14px;border-radius:8px;font-size:12px;font-weight:500}
+.toast.show{display:block}.hint{font-size:11px;color:var(--dim);margin-top:6px}
+.divider{height:1px;background:var(--border);margin:22px 0}
+.upzone{border:2px dashed var(--border);border-radius:12px;padding:32px;text-align:center;cursor:pointer;transition:all .25s}
+.upzone:hover,.upzone.drag{border-color:var(--blue);background:var(--blue-d)}
+.upzone-icon{font-size:32px;margin-bottom:8px}.upzone-title{font-size:14px;font-weight:600;margin-bottom:4px}.upzone-sub{font-size:12px;color:var(--dim)}
+.up-list{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.up-item{display:flex;align-items:center;gap:10px;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:10px 14px}
+.up-item-name{font-size:13px;flex:1}.up-item-stat{font-size:11px;color:var(--green);font-family:var(--mono)}.up-item-err{font-size:11px;color:var(--red)}
+code{color:var(--blue);background:var(--s2);padding:1px 5px;border-radius:4px;font-size:11px}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+@media(max-width:768px){.main{padding:14px}.hdr{padding:12px 14px}.nav{padding:0 14px}.cgrid{grid-template-columns:1fr}.fg{grid-template-columns:1fr}.kgrid{grid-template-columns:repeat(2,1fr)}.hdr-right{display:none}}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-icon">🩸</div>
+  <div>
+    <h1>Blood Bank Dashboard · ธนาคารเลือด</h1>
+    <p>C/T Ratio Monitor · จอง-จ่ายเลือด · ปีงบประมาณ 2568–2569</p>
+  </div>
+  <div class="hdr-right">
+    <div class="tw2">
+      <label>🎯 Target C/T ≤</label>
+      <input type="number" id="ctTarget" value="2.5" step="0.1" min="1" max="10" oninput="onTargetChange()">
+    </div>
+  </div>
+</div>
+
+<nav class="nav">
+  <button class="nb on" onclick="showTab('overview',this)">📊 ภาพรวม</button>
+  <button class="nb" onclick="showTab('monthly',this)">📅 รายเดือน</button>
+  <button class="nb" onclick="showTab('bydoctor',this)">👨‍⚕️ รายแพทย์</button>
+  <button class="nb" onclick="showTab('yearly',this)">📆 รายปี</button>
+  <button class="nb" onclick="showTab('entry',this)">➕ กรอกข้อมูล</button>
+  <button class="nb" onclick="showTab('upload',this)">📁 นำเข้าไฟล์</button>
+</nav>
+
+<div class="main">
+
+<!-- OVERVIEW -->
+<div class="pane on" id="pane-overview">
+  <div class="kgrid" id="kpi"></div>
+  <div class="cgrid">
+    <div class="ccard full">
+      <div class="ctitle">C/T Ratio รายเดือน — Overall vs Surgery</div>
+      <div class="csub">Crossmatch ÷ Transfused · เส้นประสีเหลือง = Target ที่ตั้งไว้</div>
+      <div class="leg">
+        <div class="leg-i"><div class="leg-d" style="background:var(--blue)"></div>Overall C/T</div>
+        <div class="leg-i"><div class="leg-d" style="background:var(--red)"></div>Surgery C/T</div>
+        <div class="leg-i"><div class="leg-dd" style="border-color:var(--amber)"></div>Target</div>
+      </div>
+      <div class="cwrap tall"><canvas id="ch-ct-main"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">ปริมาณจองและจ่ายเลือด (ภาพรวม)</div>
+      <div class="csub">Total Crossmatch vs Total Transfused (Units)</div>
+      <div class="cwrap"><canvas id="ch-vol-main"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">ปริมาณจอง-จ่าย ศัลยกรรม</div>
+      <div class="csub">Sur Crossmatch vs Sur Transfused (Units)</div>
+      <div class="cwrap"><canvas id="ch-sur-vol"></canvas></div>
+    </div>
+  </div>
+  <div class="sh"><div><div class="st">ตารางสรุปรายเดือน</div></div></div>
+  <div class="tw" id="tbl-overview"></div>
+</div>
+
+<!-- MONTHLY -->
+<div class="pane" id="pane-monthly">
+  <div class="sh"><div><div class="st">C/T Ratio รายเดือน — ห้องผ่าตัด</div><div class="ss">รวมทุกแพทย์ · ข้อมูล transaction</div></div></div>
+  <div class="cgrid">
+    <div class="ccard full">
+      <div class="ctitle">C/T Ratio เปรียบเทียบ Overall vs Surgery ห้องผ่าตัด รายเดือน</div>
+      <div class="csub">เส้นทึบ Surgery (transaction) · เส้นประ Overall (BloodBank) · เส้นเหลือง = Target</div>
+      <div class="leg">
+        <div class="leg-i"><div class="leg-d" style="background:var(--red)"></div>C/T Surgery Ops (Transaction)</div>
+        <div class="leg-i"><div class="leg-dd" style="border-color:var(--blue)"></div>C/T Overall (BloodBank)</div>
+        <div class="leg-i"><div class="leg-dd" style="border-color:var(--amber)"></div>Target</div>
+      </div>
+      <div class="cwrap tall"><canvas id="ch-m-ct"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">ปริมาณจอง-จ่าย ห้องผ่าตัด รายเดือน (Units)</div>
+      <div class="csub">ทุกชนิดเลือด</div>
+      <div class="cwrap"><canvas id="ch-m-vol"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">Utilization Rate (%)</div>
+      <div class="csub">จ่าย ÷ จอง × 100 (%)</div>
+      <div class="cwrap"><canvas id="ch-m-util"></canvas></div>
+    </div>
+  </div>
+  <div class="tw" id="tbl-monthly"></div>
+</div>
+
+<!-- BY DOCTOR -->
+<div class="pane" id="pane-bydoctor">
+  <div class="sh"><div><div class="st">สรุปรายแพทย์</div><div class="ss">C/T Ratio ห้องผ่าตัด</div></div></div>
+  <div class="fbar">
+    <input type="text" id="docQ" placeholder="🔍 ค้นหาชื่อแพทย์..." oninput="filterDoc()">
+    <button class="fbtn on" id="df-all" onclick="setDF('all')">ทั้งหมด</button>
+    <button class="fbtn" id="df-hi" onclick="setDF('hi')">🔴 C/T เกิน Target</button>
+    <button class="fbtn" id="df-ok" onclick="setDF('ok')">✅ ผ่าน Target</button>
+    <button class="fbtn" id="df-na" onclick="setDF('na')">— ไม่มีข้อมูลจ่าย</button>
+  </div>
+  <div class="cgrid">
+    <div class="ccard full">
+      <div class="ctitle">C/T Ratio ต่อแพทย์ (เรียงจากมากไปน้อย)</div>
+      <div class="csub">เส้นประ = Target · สีแสดงสถานะตาม Target ที่ตั้ง</div>
+      <div class="cwrap" style="height:380px"><canvas id="ch-doc"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">สัดส่วนการจองเลือด Top 10</div>
+      <div class="csub">% ของปริมาณจองทั้งหมด</div>
+      <div class="cwrap"><canvas id="ch-doc-pie"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">จอง vs จ่าย Top 10 (by volume)</div>
+      <div class="csub">Units</div>
+      <div class="cwrap"><canvas id="ch-doc-vol"></canvas></div>
+    </div>
+  </div>
+  <div class="tw" id="tbl-doc"></div>
+</div>
+
+<!-- YEARLY -->
+<div class="pane" id="pane-yearly">
+  <div class="sh">
+    <div>
+      <div class="st">สรุปรายปีงบประมาณ</div>
+      <div class="ss">ปีงบ 68 = ต.ค.2567–ก.ย.2568 · ปีงบ 69 = ต.ค.2568–ก.ย.2569</div>
+    </div>
+  </div>
+  <div class="ygrid" id="ycards"></div>
+  <div class="cgrid">
+    <div class="ccard full">
+      <div class="ctitle">C/T Ratio Overall vs Surgery — เปรียบเทียบรายปีงบประมาณ</div>
+      <div class="csub">เรียงตามเดือนในปีงบประมาณ (ต.ค.–ก.ย.) · เส้นทึบ = Overall · เส้นประ = Surgery</div>
+      <div class="leg">
+        <div class="leg-i"><div class="leg-d" style="background:var(--blue)"></div>FY68 Overall</div>
+        <div class="leg-i"><div class="leg-dd" style="border-color:var(--blue)"></div>FY68 Surgery</div>
+        <div class="leg-i"><div class="leg-d" style="background:var(--green)"></div>FY69 Overall</div>
+        <div class="leg-i"><div class="leg-dd" style="border-color:var(--green)"></div>FY69 Surgery</div>
+        <div class="leg-i"><div class="leg-dd" style="border-color:var(--amber)"></div>Target</div>
+      </div>
+      <div class="cwrap tall"><canvas id="ch-yr-ct"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">Total Crossmatch เปรียบเทียบรายปี</div>
+      <div class="csub">FY68 vs FY69 · Units/เดือน</div>
+      <div class="cwrap"><canvas id="ch-yr-cross"></canvas></div>
+    </div>
+    <div class="ccard">
+      <div class="ctitle">Total Transfused เปรียบเทียบรายปี</div>
+      <div class="csub">FY68 vs FY69 · Units/เดือน</div>
+      <div class="cwrap"><canvas id="ch-yr-trans"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ENTRY -->
+<div class="pane" id="pane-entry">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start">
+    <div class="fcard">
+      <div class="st" style="margin-bottom:4px">กรอกรายการจอง-จ่ายเลือดผ่าตัด</div>
+      <p class="hint" style="margin-bottom:18px">กรอกน้อยที่สุด · ระบบจำแพทย์คนล่าสุดให้อัตโนมัติ</p>
+      <div class="fg">
+        <div class="fgrp"><label>วันที่</label><input type="date" id="e-date"></div>
+        <div class="fgrp"><label>แพทย์</label><select id="e-doc"><option value="">— เลือก —</option></select></div>
+        <div class="fgrp full"><label>ประเภท</label>
+          <div class="rb-grp">
+            <div class="rb" id="rb-j" onclick="selType('จอง')">📋 จอง (Crossmatch)</div>
+            <div class="rb" id="rb-p" onclick="selType('จ่าย')">💉 จ่าย (Transfuse)</div>
+          </div>
+        </div>
+        <div class="fgrp"><label>ชนิดเลือด</label>
+          <select id="e-bt">
+            <option>PRC</option><option>LPRC</option><option>FFP</option>
+            <option>LPPC</option><option>Cryo</option><option>PLT</option><option>WB</option>
+          </select>
+        </div>
+        <div class="fgrp"><label>จำนวน (ถุง)</label><input type="number" id="e-qty" value="1" min="1"></div>
+      </div>
+      <div class="ff">
+        <button class="bsub" onclick="addEntry()">+ บันทึก</button>
+        <div class="toast" id="toast1">✓ บันทึกแล้ว</div>
+      </div>
+    </div>
+    <div>
+      <div class="sh">
+        <div><div class="st">รายการเซสชันนี้</div><div class="ss" id="ec">ยังไม่มี</div></div>
+        <button class="fbtn" id="exp-btn" onclick="exportCSV()" style="display:none">⬇ Export CSV</button>
+      </div>
+      <div class="tw" id="etbl"><div style="padding:22px;text-align:center;color:var(--dim);font-size:12px">ยังไม่มีรายการ</div></div>
+      <p class="hint" style="margin-top:8px">Export CSV เพื่อบันทึกข้อมูลออกไป</p>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <div class="sh"><div><div class="st">เพิ่มข้อมูล BloodBank รายเดือน (ภาพรวม)</div><div class="ss">อัปเดตตัวเลข Total/Surgery Crossmatch-Transfused โดยตรง</div></div></div>
+  <div class="fcard" style="max-width:760px">
+    <div class="fg">
+      <div class="fgrp"><label>เดือน</label>
+        <select id="bb-m">
+          <option value="ต.ค.">ตุลาคม</option><option value="พ.ย.">พฤศจิกายน</option>
+          <option value="ธ.ค.">ธันวาคม</option><option value="ม.ค.">มกราคม</option>
+          <option value="ก.พ.">กุมภาพันธ์</option><option value="มี.ค.">มีนาคม</option>
+          <option value="เม.ย.">เมษายน</option><option value="พ.ค.">พฤษภาคม</option>
+          <option value="มิ.ย.">มิถุนายน</option><option value="ก.ค.">กรกฎาคม</option>
+          <option value="ส.ค.">สิงหาคม</option><option value="ก.ย.">กันยายน</option>
+        </select>
+      </div>
+      <div class="fgrp"><label>ปี พ.ศ.</label><input type="number" id="bb-y" value="2569" min="2560" max="2580"></div>
+      <div class="fgrp"><label>Total Crossmatch</label><input type="number" id="bb-tc" placeholder="Units"></div>
+      <div class="fgrp"><label>Total Transfused</label><input type="number" id="bb-tt" placeholder="Units"></div>
+      <div class="fgrp"><label>Sur Crossmatch (ไม่บังคับ)</label><input type="number" id="bb-sc" placeholder="Units"></div>
+      <div class="fgrp"><label>Sur Transfused (ไม่บังคับ)</label><input type="number" id="bb-st" placeholder="Units"></div>
+    </div>
+    <div class="ff">
+      <button class="bsub" onclick="addBB()">+ เพิ่มข้อมูล</button>
+      <div class="toast" id="toast2">✓ เพิ่มแล้ว · กลับไปดูที่ภาพรวม</div>
+    </div>
+  </div>
+</div>
+
+<!-- UPLOAD -->
+<div class="pane" id="pane-upload">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+    <div>
+      <div class="sh"><div><div class="st">อัปโหลด BloodBank.xlsx</div><div class="ss">ข้อมูล Overall C/T รายเดือน</div></div></div>
+      <div class="upzone" id="uz-bb" onclick="document.getElementById('uf-bb').click()" ondrop="onDrop(event,'bb')" ondragover="onDrag(event,'bb')" ondragleave="onDragLeave('bb')">
+        <input type="file" id="uf-bb" accept=".xlsx,.xls" style="display:none" onchange="parseFile(this,'bb')">
+        <div class="upzone-icon">📊</div>
+        <div class="upzone-title">คลิกหรือลากไฟล์ BloodBank.xlsx</div>
+        <div class="upzone-sub">ข้อมูลใหม่จะทับข้อมูลเดิมของเดือนนั้นๆ</div>
+      </div>
+      <div id="up-bb-log" class="up-list"></div>
+      <div style="margin-top:14px;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:14px">
+        <div style="font-size:12px;font-weight:600;margin-bottom:8px">รูปแบบ Excel ที่รองรับ:</div>
+        <div style="font-size:11px;color:var(--dim);line-height:2.2">
+          Col A: เดือน เช่น <code>ต.ค. 2567</code> หรือ Date object<br>
+          Col B: Total Crossmatch (Unit)<br>
+          Col C: Total Transfused (Unit)<br>
+          Col D: Sur Crossmatch — ไม่บังคับ<br>
+          Col E: Sur Transfused — ไม่บังคับ
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="sh"><div><div class="st">อัปโหลดไฟล์สรุปผ่าตัดรายปี</div><div class="ss">Transaction data รายแพทย์</div></div></div>
+      <div class="upzone" id="uz-sur" onclick="document.getElementById('uf-sur').click()" ondrop="onDrop(event,'sur')" ondragover="onDrag(event,'sur')" ondragleave="onDragLeave('sur')">
+        <input type="file" id="uf-sur" accept=".xlsx,.xls" multiple style="display:none" onchange="parseFile(this,'sur')">
+        <div class="upzone-icon">🏥</div>
+        <div class="upzone-title">คลิกหรือลากไฟล์สรุปผ่าตัด</div>
+        <div class="upzone-sub">รองรับหลายไฟล์พร้อมกัน · อัปโหลดทีละปีได้เลย</div>
+      </div>
+      <div id="up-sur-log" class="up-list"></div>
+      <div style="margin-top:14px;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:14px">
+        <div style="font-size:12px;font-weight:600;margin-bottom:8px">รูปแบบ Excel ที่รองรับ:</div>
+        <div style="font-size:11px;color:var(--dim);line-height:2.2">
+          Sheet แยกรายเดือน (ข้าม Sheet ที่มีคำว่า "สรุป")<br>
+          Col A: วันที่ · Col B: ชื่อหมอ<br>
+          Col C: <code>จอง</code> หรือ <code>จ่าย</code><br>
+          Col D: ชนิดเลือด · Col E: จำนวน (ถุง)
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <div class="sh">
+    <div><div class="st">ข้อมูลปัจจุบันในระบบ</div><div class="ss" id="data-summary"></div></div>
+    <button class="fbtn on" onclick="resetData()">🔄 Reset ข้อมูลตั้งต้น</button>
+  </div>
+  <div class="tw" id="tbl-current"></div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+const INIT_BB=[{"month":"ต.ค. 2567","tc":1669,"tt":915,"sc":483,"st":192},{"month":"พ.ย. 2567","tc":1493,"tt":837,"sc":350,"st":85},{"month":"ธ.ค. 2567","tc":1495,"tt":839,"sc":283,"st":79},{"month":"ม.ค. 2568","tc":1646,"tt":928,"sc":326,"st":98},{"month":"ก.พ. 2568","tc":1419,"tt":860,"sc":235,"st":72},{"month":"มี.ค. 2568","tc":1581,"tt":903,"sc":213,"st":59},{"month":"เม.ย. 2568","tc":1411,"tt":834,"sc":251,"st":50},{"month":"พ.ค. 2568","tc":1441,"tt":815,"sc":255,"st":95},{"month":"มิ.ย. 2568","tc":1219,"tt":672,"sc":378,"st":99},{"month":"ก.ค. 2568","tc":1420,"tt":833,"sc":199,"st":89},{"month":"ส.ค. 2568","tc":1437,"tt":815,"sc":353,"st":81},{"month":"ก.ย. 2568","tc":1262,"tt":793,"sc":312,"st":130},{"month":"ต.ค. 2568","tc":1246,"tt":750,"sc":248,"st":65},{"month":"พ.ย. 2568","tc":1161,"tt":681,"sc":245,"st":71},{"month":"ธ.ค. 2568","tc":1342,"tt":782,"sc":217,"st":69},{"month":"ม.ค. 2569","tc":1209,"tt":809,"sc":249,"st":80},{"month":"ก.พ. 2569","tc":1120,"tt":774,"sc":218,"st":81},{"month":"มี.ค. 2569","tc":1023,"tt":678,"sc":null,"st":null}];
+const INIT_DOC=[{"doctor":"Int. ปฐมฤกษ์","jong":3,"jai":3},{"doctor":"ทพ.คมกริษ","jong":1,"jai":0},{"doctor":"นพ.กฤตพันท์","jong":4,"jai":4},{"doctor":"นพ.กานต์","jong":2,"jai":0},{"doctor":"นพ.ฉัตรชัย","jong":30,"jai":15},{"doctor":"นพ.ชยพงศ์","jong":44,"jai":13},{"doctor":"นพ.ณัฐคมน์","jong":5,"jai":4},{"doctor":"นพ.ธนกฤต","jong":31,"jai":9},{"doctor":"นพ.นัทที","jong":48,"jai":13},{"doctor":"นพ.นันที","jong":1,"jai":0},{"doctor":"นพ.ปริชัย","jong":9,"jai":0},{"doctor":"นพ.พชร","jong":70,"jai":14},{"doctor":"นพ.พลภัทร","jong":167,"jai":55},{"doctor":"นพ.พีรวิชญ์","jong":160,"jai":73},{"doctor":"นพ.ภัทรพล","jong":76,"jai":37},{"doctor":"นพ.ภาควา","jong":2,"jai":1},{"doctor":"นพ.วรุตร","jong":14,"jai":2},{"doctor":"นพ.วิษณุ","jong":19,"jai":5},{"doctor":"นพ.ศิวัต","jong":9,"jai":3},{"doctor":"นพ.สมพงษ์","jong":301,"jai":139},{"doctor":"นพ.สัญญา","jong":9,"jai":4},{"doctor":"นพ.สิทธิเจตน์","jong":7,"jai":3},{"doctor":"นพ.สุวิศิษฎ์","jong":3,"jai":0},{"doctor":"นพ.อดิศัย","jong":61,"jai":35},{"doctor":"นพ.อุกฤษฎ์","jong":369,"jai":43},{"doctor":"พญ.กฤษณา","jong":3,"jai":1},{"doctor":"พญ.กัลยาณี","jong":153,"jai":13},{"doctor":"พญ.ขัตติญา","jong":0,"jai":1},{"doctor":"พญ.ฐิตาภรณ์","jong":13,"jai":6},{"doctor":"พญ.ฐิติยา","jong":17,"jai":6},{"doctor":"พญ.ณัฐชย","jong":2,"jai":1},{"doctor":"พญ.ณัฐชยา","jong":13,"jai":8},{"doctor":"พญ.ธมลพรรณ","jong":4,"jai":0},{"doctor":"พญ.บุษราภรณ์","jong":99,"jai":23},{"doctor":"พญ.ปัณฑารีย์","jong":10,"jai":5},{"doctor":"พญ.ภัทรานิษฐ์","jong":1,"jai":0},{"doctor":"พญ.วรางคณา","jong":23,"jai":11},{"doctor":"พญ.วิรัชนี","jong":5,"jai":1},{"doctor":"พญ.ศุภษา","jong":2,"jai":2},{"doctor":"พญ.สิริสุทธิ์","jong":1,"jai":0},{"doctor":"พญ.อรณิชา","jong":35,"jai":18},{"doctor":"พญ.อรอินทร์","jong":7,"jai":1},{"doctor":"พญ.เพ็ญศิริ","jong":12,"jai":6}];
+const INIT_MO=[{"m":"2568-08","jong":353,"jai":81},{"m":"2568-09","jong":312,"jai":130},{"m":"2568-10","jong":248,"jai":65},{"m":"2568-11","jong":245,"jai":71},{"m":"2568-12","jong":217,"jai":69},{"m":"2569-01","jong":249,"jai":80},{"m":"2569-02","jong":218,"jai":81},{"m":"2569-03","jong":3,"jai":1}];
+
+let bbData=JSON.parse(JSON.stringify(INIT_BB));
+let docData=JSON.parse(JSON.stringify(INIT_DOC));
+let moData=JSON.parse(JSON.stringify(INIT_MO));
+let newEntries=[],selTypeV='',docF='all',charts={},ctTarget=2.5;
+
+// FY definitions
+const FY68=['ต.ค. 2567','พ.ย. 2567','ธ.ค. 2567','ม.ค. 2568','ก.พ. 2568','มี.ค. 2568','เม.ย. 2568','พ.ค. 2568','มิ.ย. 2568','ก.ค. 2568','ส.ค. 2568','ก.ย. 2568'];
+const FY69=['ต.ค. 2568','พ.ย. 2568','ธ.ค. 2568','ม.ค. 2569','ก.พ. 2569','มี.ค. 2569','เม.ย. 2569','พ.ค. 2569','มิ.ย. 2569','ก.ค. 2569','ส.ค. 2569','ก.ย. 2569'];
+const FY_MONTHS_ORDER=['ต.ค.','พ.ย.','ธ.ค.','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.'];
+const MO2NUM={'01':'ม.ค.','02':'ก.พ.','03':'มี.ค.','04':'เม.ย.','05':'พ.ค.','06':'มิ.ย.','07':'ก.ค.','08':'ส.ค.','09':'ก.ย.','10':'ต.ค.','11':'พ.ย.','12':'ธ.ค.'};
+const moShort=s=>{const[y,m]=s.split('-');return MO2NUM[m]+(+y-2500);};
+
+function bb(){return bbData.map(r=>({...r,cto:r.tt>0?+(r.tc/r.tt).toFixed(2):null,cts:r.sc&&r.st?+(r.sc/r.st).toFixed(2):null}));}
+function docCT(){return docData.map(d=>({...d,ct:d.jai>0?+(d.jong/d.jai).toFixed(2):null}));}
+function moCT(){return moData.map(r=>({...r,ct:r.jai>0?+(r.jong/r.jai).toFixed(2):null}));}
+
+Chart.defaults.color='#718096';
+Chart.defaults.font.family="'Sarabun',sans-serif";
+Chart.defaults.font.size=12;
+const GC='rgba(31,45,66,0.9)';
+
+function ctCls(v){if(v==null)return 'bn';if(v<=ctTarget)return 'bg';if(v<=ctTarget+1)return 'bw';return 'br';}
+function bBadge(v){if(v==null)return '<span class="badge bn">—</span>';return '<span class="badge '+ctCls(v)+'">'+v.toFixed(2)+'</span>';}
+function barC(v){if(v==null)return 'rgba(74,85,104,0.5)';if(v<=ctTarget)return 'rgba(72,187,120,0.75)';if(v<=ctTarget+1)return 'rgba(246,173,85,0.75)';return 'rgba(229,62,62,0.75)';}
+function N(v){return v!=null?(+v).toLocaleString():'—';}
+function dc(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+// Target line plugin
+Chart.register({id:'tgt',afterDraw(chart){
+  if(!chart.options._tgt)return;
+  const{ctx,chartArea:{left,right},scales:{y}}=chart;if(!y)return;
+  const yp=y.getPixelForValue(ctTarget);
+  ctx.save();ctx.setLineDash([6,4]);ctx.strokeStyle='rgba(246,173,85,0.7)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(left,yp);ctx.lineTo(right,yp);ctx.stroke();
+  ctx.fillStyle='rgba(246,173,85,0.85)';ctx.font='11px Sarabun';
+  ctx.fillText('Target '+ctTarget,right-72,yp-5);
+  ctx.restore();
+}});
+
+function lineChart(id,labels,datasets,opts={}){
+  dc(id);const ctx=document.getElementById(id)?.getContext('2d');if(!ctx)return;
+  charts[id]=new Chart(ctx,{type:'line',data:{labels,datasets},options:{
+    responsive:true,maintainAspectRatio:false,_tgt:opts.tgt!==false,
+    plugins:{legend:{display:opts.legend!==false,position:'top',labels:{color:'#718096',usePointStyle:true,pointStyleWidth:10}},tooltip:{backgroundColor:'#1a2235',borderColor:'#1f2d42',borderWidth:1,padding:10}},
+    scales:{x:{grid:{color:GC},ticks:{maxRotation:45}},y:{grid:{color:GC},min:0,...(opts.y||{})}}
+  }});
+}
+function barChart(id,labels,datasets,opts={}){
+  dc(id);const ctx=document.getElementById(id)?.getContext('2d');if(!ctx)return;
+  charts[id]=new Chart(ctx,{type:'bar',data:{labels,datasets},options:{
+    responsive:true,maintainAspectRatio:false,_tgt:!!opts.tgt,
+    plugins:{legend:{display:opts.leg!==false,position:'top',labels:{color:'#718096'}},tooltip:{backgroundColor:'#1a2235',borderColor:'#1f2d42',borderWidth:1,padding:10}},
+    scales:{x:{grid:{color:GC},ticks:{maxRotation:45}},y:{grid:{color:GC},...(opts.y||{})}},
+    indexAxis:opts.h?'y':'x'
+  }});
+}
+
+// ---- TABS ----
+function showTab(name,btn){
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
+  document.getElementById('pane-'+name).classList.add('on');
+  btn.classList.add('on');
+  render(name);
+}
+function render(n){
+  if(n==='overview')renderOverview();
+  if(n==='monthly')renderMonthly();
+  if(n==='bydoctor')renderByDoc();
+  if(n==='yearly')renderYearly();
+  if(n==='entry')renderEntry();
+  if(n==='upload')renderUpload();
+}
+function onTargetChange(){
+  ctTarget=+document.getElementById('ctTarget').value||2.5;
+  const a=document.querySelector('.nb.on')?.textContent?.trim()||'';
+  if(a.includes('ภาพรวม'))renderOverview();
+  else if(a.includes('รายเดือน'))renderMonthly();
+  else if(a.includes('รายแพทย์'))renderByDoc();
+  else if(a.includes('รายปี'))renderYearly();
+}
+
+// ---- OVERVIEW ----
+function renderOverview(){
+  const d=bb(),last=d[d.length-1],prev=d[d.length-2]||last;
+  const vl=d.filter(r=>r.cto!=null),vs=d.filter(r=>r.cts!=null);
+  const avg=(vl.reduce((s,r)=>s+r.cto,0)/vl.length).toFixed(2);
+  const avgs=vs.length?(vs.reduce((s,r)=>s+r.cts,0)/vs.length).toFixed(2):'—';
+  document.getElementById('kpi').innerHTML=`
+    <div class="kcard kb"><div class="kl">C/T Overall ล่าสุด</div><div class="kv" style="color:var(--blue)">${last.cto||'—'}</div><div class="ks">${last.month}</div><div class="kt" style="color:${last.cto<=ctTarget?'var(--green)':'var(--red)'}">${last.cto<=ctTarget?'✅ ผ่านเกณฑ์':'⚠ เกิน '+ctTarget}</div></div>
+    <div class="kcard kr"><div class="kl">C/T Surgery ล่าสุด</div><div class="kv" style="color:${last.cts?(last.cts<=ctTarget?'var(--green)':last.cts<=ctTarget+1?'var(--amber)':'var(--red)'):'var(--dim)'}">${last.cts||'—'}</div><div class="ks">${last.month}</div><div class="kt" style="color:var(--dim)">${last.cts?(last.cts<=ctTarget?'✅ ผ่านเกณฑ์':'⚠ เกิน '+ctTarget):'ไม่มีข้อมูล'}</div></div>
+    <div class="kcard kg"><div class="kl">ค่าเฉลี่ย C/T Overall</div><div class="kv" style="color:var(--green)">${avg}</div><div class="ks">${vl.length} เดือน</div></div>
+    <div class="kcard ka"><div class="kl">ค่าเฉลี่ย C/T Surgery</div><div class="kv" style="color:var(--amber)">${avgs}</div><div class="ks">${vs.length} เดือน</div></div>
+    <div class="kcard kb"><div class="kl">Total Transfused</div><div class="kv" style="color:var(--blue);font-size:20px">${d.reduce((s,r)=>s+r.tt,0).toLocaleString()}</div><div class="ks">Units สะสม</div></div>
+    <div class="kcard kr"><div class="kl">Total Crossmatch</div><div class="kv" style="color:var(--red);font-size:20px">${d.reduce((s,r)=>s+r.tc,0).toLocaleString()}</div><div class="ks">Units สะสม</div></div>`;
+
+  const lbs=d.map(r=>r.month);
+  lineChart('ch-ct-main',lbs,[
+    {label:'Overall C/T',data:d.map(r=>r.cto),borderColor:'#4299e1',backgroundColor:'rgba(66,153,225,0.07)',borderWidth:2.5,tension:0.4,pointRadius:4,pointBackgroundColor:d.map(r=>r.cto<=ctTarget?'#48bb78':r.cto<=ctTarget+1?'#f6ad55':'#e53e3e')},
+    {label:'Surgery C/T',data:d.map(r=>r.cts),borderColor:'#e53e3e',backgroundColor:'rgba(229,62,62,0.05)',borderWidth:2.5,tension:0.4,pointRadius:4,spanGaps:true,pointBackgroundColor:d.map(r=>!r.cts?'#4a5568':r.cts<=ctTarget?'#48bb78':r.cts<=ctTarget+1?'#f6ad55':'#e53e3e')}
+  ],{tgt:true,legend:true});
+
+  barChart('ch-vol-main',lbs,[
+    {label:'Crossmatch',data:d.map(r=>r.tc),backgroundColor:'rgba(229,62,62,0.65)',borderRadius:3},
+    {label:'Transfused',data:d.map(r=>r.tt),backgroundColor:'rgba(72,187,120,0.65)',borderRadius:3}
+  ],{leg:true});
+
+  const sd=d.filter(r=>r.sc);
+  barChart('ch-sur-vol',sd.map(r=>r.month),[
+    {label:'Sur Cross.',data:sd.map(r=>r.sc),backgroundColor:'rgba(229,62,62,0.65)',borderRadius:3},
+    {label:'Sur Trans.',data:sd.map(r=>r.st),backgroundColor:'rgba(66,153,225,0.65)',borderRadius:3}
+  ],{leg:true});
+
+  document.getElementById('tbl-overview').innerHTML=`<table>
+    <thead><tr><th>เดือน</th><th>Total Cross.</th><th>Total Trans.</th><th>C/T Overall</th><th>Sur Cross.</th><th>Sur Trans.</th><th>C/T Surgery</th></tr></thead>
+    <tbody>${d.map(r=>`<tr><td><strong>${r.month}</strong></td><td style="font-family:var(--mono)">${N(r.tc)}</td><td style="font-family:var(--mono)">${N(r.tt)}</td><td>${bBadge(r.cto)}</td><td style="font-family:var(--mono)">${N(r.sc)}</td><td style="font-family:var(--mono)">${N(r.st)}</td><td>${bBadge(r.cts)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ---- MONTHLY ----
+function renderMonthly(){
+  const md=moCT(),d=bb(),lbs=md.map(r=>moShort(r.m));
+  const bbIdx={};
+  d.forEach(r=>{
+    const parts=r.month.split(' '),mo=parts[0],yr=+parts[1];
+    const mMap={'ต.ค.':'10','พ.ย.':'11','ธ.ค.':'12','ม.ค.':'01','ก.พ.':'02','มี.ค.':'03','เม.ย.':'04','พ.ค.':'05','มิ.ย.':'06','ก.ค.':'07','ส.ค.':'08','ก.ย.':'09'};
+    bbIdx[yr+'-'+mMap[mo]]=r;
+  });
+
+  lineChart('ch-m-ct',lbs,[
+    {label:'Surgery C/T (transaction)',data:md.map(r=>r.ct),borderColor:'#e53e3e',backgroundColor:'rgba(229,62,62,0.07)',borderWidth:2.5,tension:0.4,pointRadius:5,pointBackgroundColor:md.map(r=>!r.ct?'#4a5568':r.ct<=ctTarget?'#48bb78':r.ct<=ctTarget+1?'#f6ad55':'#e53e3e')},
+    {label:'Overall C/T (BloodBank)',data:md.map(r=>{const b=bbIdx[r.m];return b?b.cto:null;}),borderColor:'#4299e1',backgroundColor:'transparent',borderWidth:2,tension:0.4,pointRadius:3,borderDash:[5,3],spanGaps:true}
+  ],{tgt:true,legend:true});
+
+  barChart('ch-m-vol',lbs,[
+    {label:'จอง',data:md.map(r=>r.jong),backgroundColor:'rgba(229,62,62,0.65)',borderRadius:4},
+    {label:'จ่าย',data:md.map(r=>r.jai),backgroundColor:'rgba(72,187,120,0.65)',borderRadius:4}
+  ],{leg:true});
+
+  barChart('ch-m-util',lbs,[{
+    label:'Utilization %',data:md.map(r=>+(r.jai/r.jong*100).toFixed(1)),
+    backgroundColor:md.map(r=>{const u=r.jai/r.jong*100;return u>=40?'rgba(72,187,120,0.7)':u>=25?'rgba(246,173,85,0.7)':'rgba(229,62,62,0.7)';}),
+    borderRadius:4
+  }],{y:{max:100,ticks:{callback:v=>v+'%'}}});
+
+  document.getElementById('tbl-monthly').innerHTML=`<table>
+    <thead><tr><th>เดือน</th><th>จอง</th><th>จ่าย</th><th>C/T Surgery</th><th>Utilization</th><th>Overall C/T</th></tr></thead>
+    <tbody>${md.map(r=>{const b=bbIdx[r.m];return`<tr><td><strong>${moShort(r.m)}</strong></td><td style="font-family:var(--mono)">${N(r.jong)}</td><td style="font-family:var(--mono)">${N(r.jai)}</td><td>${bBadge(r.ct)}</td><td style="font-family:var(--mono)">${(r.jai/r.jong*100).toFixed(1)}%</td><td>${b?bBadge(b.cto):'<span class="badge bn">—</span>'}</td></tr>`;}).join('')}</tbody></table>`;
+}
+
+// ---- BY DOCTOR ----
+let filtDoc=[];
+function setDF(f){docF=f;document.querySelectorAll('[id^="df-"]').forEach(b=>b.classList.remove('on'));document.getElementById('df-'+f).classList.add('on');filterDoc();}
+function filterDoc(){
+  const q=(document.getElementById('docQ')?.value||'').toLowerCase();
+  const all=docCT();
+  filtDoc=all.filter(d=>{
+    const nm=d.doctor.toLowerCase().includes(q);
+    if(docF==='hi')return nm&&d.ct!==null&&d.ct>ctTarget;
+    if(docF==='ok')return nm&&d.ct!==null&&d.ct<=ctTarget;
+    if(docF==='na')return nm&&d.ct===null;
+    return nm;
+  });
+  renderDocCharts();
+}
+function renderByDoc(){filtDoc=docCT();renderDocCharts();}
+function renderDocCharts(){
+  const withCT=[...filtDoc].filter(d=>d.ct!==null&&d.ct>0).sort((a,b)=>b.ct-a.ct);
+  dc('ch-doc');
+  const ctx=document.getElementById('ch-doc')?.getContext('2d');if(!ctx)return;
+  charts['ch-doc']=new Chart(ctx,{type:'bar',data:{labels:withCT.map(d=>d.doctor),datasets:[{label:'C/T',data:withCT.map(d=>d.ct),backgroundColor:withCT.map(d=>barC(d.ct)),borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,_tgt:true,indexAxis:'y',
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a2235',borderColor:'#1f2d42',borderWidth:1,padding:10}},
+      scales:{x:{grid:{color:GC},min:0},y:{grid:{display:false},ticks:{font:{size:11}}}}}});
+
+  const top10=[...docCT()].sort((a,b)=>b.jong-a.jong).slice(0,10);
+  const PC=['#e53e3e','#4299e1','#48bb78','#f6ad55','#9f7aea','#ed64a6','#38b2ac','#dd6b20','#667eea','#81e6d9'];
+  dc('ch-doc-pie');
+  const ctx2=document.getElementById('ch-doc-pie')?.getContext('2d');if(!ctx2)return;
+  charts['ch-doc-pie']=new Chart(ctx2,{type:'doughnut',data:{labels:top10.map(d=>d.doctor),datasets:[{data:top10.map(d=>d.jong),backgroundColor:PC,borderColor:'#111827',borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:true,position:'right',labels:{color:'#718096',font:{size:10},boxWidth:10}},tooltip:{backgroundColor:'#1a2235',borderColor:'#1f2d42',borderWidth:1,padding:10}}}});
+
+  barChart('ch-doc-vol',top10.map(d=>d.doctor),[
+    {label:'จอง',data:top10.map(d=>d.jong),backgroundColor:'rgba(229,62,62,0.7)',borderRadius:3},
+    {label:'จ่าย',data:top10.map(d=>d.jai),backgroundColor:'rgba(72,187,120,0.7)',borderRadius:3}
+  ],{leg:true});
+
+  const sorted=[...filtDoc].sort((a,b)=>(b.ct??-1)-(a.ct??-1));
+  document.getElementById('tbl-doc').innerHTML=`<table>
+    <thead><tr><th>#</th><th>ชื่อแพทย์</th><th>จอง</th><th>จ่าย</th><th>C/T</th><th>Utilization</th><th>สถานะ</th></tr></thead>
+    <tbody>${sorted.map((d,i)=>`<tr><td style="color:var(--muted);font-size:11px">${i+1}</td><td><strong>${d.doctor}</strong></td><td style="font-family:var(--mono)">${N(d.jong)}</td><td style="font-family:var(--mono)">${N(d.jai)}</td><td>${bBadge(d.ct)}</td><td style="font-family:var(--mono)">${d.jai>0?(d.jai/d.jong*100).toFixed(0)+'%':'—'}</td><td>${d.ct===null?'<span class="tag tb">ไม่มีการจ่าย</span>':d.ct<=ctTarget?'<span class="tag tg">✅ ผ่านเกณฑ์</span>':d.ct<=ctTarget+1?'<span class="tag ta">⚠ ควรติดตาม</span>':'<span class="tag tr2">🔴 C/T สูง</span>'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ---- YEARLY ----
+function renderYearly(){
+  const d=bb();
+  const fy68d=d.filter(r=>FY68.includes(r.month));
+  const fy69d=d.filter(r=>FY69.includes(r.month));
+  function ys(arr,label){
+    if(!arr.length)return null;
+    const n=arr.length;
+    const vo=arr.filter(r=>r.cto!=null),vs=arr.filter(r=>r.cts!=null);
+    const atc=vo.length?(vo.reduce((s,r)=>s+r.cto,0)/vo.length).toFixed(2):'—';
+    const asc=vs.length?(vs.reduce((s,r)=>s+r.cts,0)/vs.length).toFixed(2):'—';
+    const tc=arr.reduce((s,r)=>s+r.tc,0),tt=arr.reduce((s,r)=>s+r.tt,0);
+    const mno=vo.map(r=>r.cto),mns=vs.map(r=>r.cts);
+    return{label,n,atc,asc,tc,tt,minO:mno.length?Math.min(...mno).toFixed(2):'—',maxO:mno.length?Math.max(...mno).toFixed(2):'—',passO:vo.filter(r=>r.cto<=ctTarget).length};
+  }
+  const s68=ys(fy68d,'FY68'),s69=ys(fy69d,'FY69');
+  function ycard(s,color,fy){
+    if(!s)return`<div class="ycard"><div class="yn" style="color:var(--dim)">ยังไม่มีข้อมูล</div><div class="ysub">ปีงบประมาณ ${fy}</div></div>`;
+    return`<div class="ycard"><div class="yn" style="color:${color}">${s.label}</div><div class="ysub">ปีงบประมาณ ${fy} (${s.n} เดือน)</div>
+      <div class="yrow"><span class="yrl">Total Crossmatch</span><span class="yrv">${N(s.tc)} U</span></div>
+      <div class="yrow"><span class="yrl">Total Transfused</span><span class="yrv">${N(s.tt)} U</span></div>
+      <div class="yrow"><span class="yrl">C/T Overall เฉลี่ย</span><span class="yrv" style="color:${color}">${s.atc}</span></div>
+      <div class="yrow"><span class="yrl">C/T Surgery เฉลี่ย</span><span class="yrv">${s.asc}</span></div>
+      <div class="yrow"><span class="yrl">C/T ต่ำสุด / สูงสุด</span><span class="yrv">${s.minO} / ${s.maxO}</span></div>
+      <div class="yrow"><span class="yrl">เดือนที่ผ่าน Target ${ctTarget}</span><span class="yrv" style="color:${s.passO===s.n?'var(--green)':'var(--amber)'}">${s.passO}/${s.n}</span></div>
+    </div>`;
+  }
+  let cmp='';
+  if(s68&&s69){
+    const bet=+s69.atc<+s68.atc;
+    cmp=`<div class="ycard"><div class="yn" style="color:var(--text)">เปรียบเทียบ</div><div class="ysub">FY69 vs FY68</div>
+      <div class="yrow"><span class="yrl">C/T Overall</span><span class="yrv" style="color:${bet?'var(--green)':'var(--red)'}">${bet?'▼ ดีขึ้น':'▲ แย่ลง'} (${s68.atc}→${s69.atc})</span></div>
+      <div class="yrow"><span class="yrl">Cross./เดือนเฉลี่ย</span><span class="yrv">${(s68.tc/s68.n).toFixed(0)} → ${(s69.tc/s69.n).toFixed(0)}</span></div>
+      <div class="yrow"><span class="yrl">Trans./เดือนเฉลี่ย</span><span class="yrv">${(s68.tt/s68.n).toFixed(0)} → ${(s69.tt/s69.n).toFixed(0)}</span></div>
+    </div>`;
+  }
+  document.getElementById('ycards').innerHTML=ycard(s68,'var(--blue)','2568')+ycard(s69,'var(--green)','2569')+cmp;
+
+  function fmFY(arr,mShort){return arr.find(r=>r.month.startsWith(mShort));}
+  lineChart('ch-yr-ct',FY_MONTHS_ORDER,[
+    {label:'FY68 Overall',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy68d,m);return r?r.cto:null;}),borderColor:'#4299e1',backgroundColor:'rgba(66,153,225,0.07)',borderWidth:2.5,tension:0.4,pointRadius:4,spanGaps:false},
+    {label:'FY68 Surgery',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy68d,m);return r?r.cts:null;}),borderColor:'#4299e1',borderDash:[5,3],backgroundColor:'transparent',borderWidth:1.5,tension:0.4,pointRadius:3,spanGaps:false},
+    {label:'FY69 Overall',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy69d,m);return r?r.cto:null;}),borderColor:'#48bb78',backgroundColor:'rgba(72,187,120,0.07)',borderWidth:2.5,tension:0.4,pointRadius:4,spanGaps:false},
+    {label:'FY69 Surgery',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy69d,m);return r?r.cts:null;}),borderColor:'#48bb78',borderDash:[5,3],backgroundColor:'transparent',borderWidth:1.5,tension:0.4,pointRadius:3,spanGaps:false}
+  ],{tgt:true,legend:true});
+
+  barChart('ch-yr-cross',FY_MONTHS_ORDER,[
+    {label:'FY68',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy68d,m);return r?r.tc:null;}),backgroundColor:'rgba(66,153,225,0.65)',borderRadius:3},
+    {label:'FY69',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy69d,m);return r?r.tc:null;}),backgroundColor:'rgba(72,187,120,0.65)',borderRadius:3}
+  ],{leg:true});
+
+  barChart('ch-yr-trans',FY_MONTHS_ORDER,[
+    {label:'FY68',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy68d,m);return r?r.tt:null;}),backgroundColor:'rgba(66,153,225,0.65)',borderRadius:3},
+    {label:'FY69',data:FY_MONTHS_ORDER.map(m=>{const r=fmFY(fy69d,m);return r?r.tt:null;}),backgroundColor:'rgba(72,187,120,0.65)',borderRadius:3}
+  ],{leg:true});
+}
+
+// ---- ENTRY ----
+function renderEntry(){
+  const sel=document.getElementById('e-doc');
+  const pv=sel.value;
+  sel.innerHTML='<option value="">— เลือก —</option>';
+  [...new Set([...docData.map(d=>d.doctor),...newEntries.map(e=>e.doctor)])].sort().forEach(n=>{
+    const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o);
+  });
+  if(pv)sel.value=pv;
+  if(!document.getElementById('e-date').value)document.getElementById('e-date').value=new Date().toISOString().split('T')[0];
+}
+function selType(t){
+  selTypeV=t;
+  document.getElementById('rb-j').className='rb'+(t==='จอง'?' sj':'');
+  document.getElementById('rb-p').className='rb'+(t==='จ่าย'?' sp':'');
+}
+function addEntry(){
+  const date=document.getElementById('e-date').value,doc=document.getElementById('e-doc').value;
+  const bt=document.getElementById('e-bt').value,qty=+document.getElementById('e-qty').value;
+  if(!date||!doc||!selTypeV||!qty){alert('กรุณากรอกข้อมูลให้ครบ');return;}
+  newEntries.push({date,doctor:doc,type:selTypeV,blood_type:bt,qty});
+  const ex=docData.find(d=>d.doctor===doc);
+  if(ex){if(selTypeV==='จอง')ex.jong+=qty;else ex.jai+=qty;}
+  else docData.push({doctor:doc,jong:selTypeV==='จอง'?qty:0,jai:selTypeV==='จ่าย'?qty:0});
+  const[y,m]=date.split('-');
+  const mKey=y+'-'+m;
+  const em=moData.find(r=>r.m===mKey);
+  if(em){if(selTypeV==='จอง')em.jong+=qty;else em.jai+=qty;}
+  else moData.push({m:mKey,jong:selTypeV==='จอง'?qty:0,jai:selTypeV==='จ่าย'?qty:0});
+  showToast('toast1');renderEntryTable();
+  document.getElementById('e-qty').value=1;
+}
+function renderEntryTable(){
+  document.getElementById('ec').textContent=newEntries.length+' รายการ';
+  document.getElementById('exp-btn').style.display=newEntries.length?'block':'none';
+  if(!newEntries.length){document.getElementById('etbl').innerHTML='<div style="padding:22px;text-align:center;color:var(--dim);font-size:12px">ยังไม่มีรายการ</div>';return;}
+  document.getElementById('etbl').innerHTML=`<table><thead><tr><th>วันที่</th><th>แพทย์</th><th>ประเภท</th><th>ชนิด</th><th>จำนวน</th></tr></thead><tbody>${[...newEntries].reverse().map(e=>`<tr><td style="font-family:var(--mono);font-size:11px">${e.date}</td><td>${e.doctor}</td><td><span class="tag ${e.type==='จอง'?'tb':'tr2'}">${e.type}</span></td><td style="font-family:var(--mono)">${e.blood_type}</td><td style="font-family:var(--mono);font-weight:600">${e.qty}</td></tr>`).join('')}</tbody></table>`;
+}
+function addBB(){
+  const m=document.getElementById('bb-m').value,y=document.getElementById('bb-y').value;
+  const tc=+document.getElementById('bb-tc').value,tt=+document.getElementById('bb-tt').value;
+  const sc=document.getElementById('bb-sc').value?+document.getElementById('bb-sc').value:null;
+  const st=document.getElementById('bb-st').value?+document.getElementById('bb-st').value:null;
+  if(!tc||!tt){alert('กรุณากรอก Crossmatch และ Transfused');return;}
+  const mstr=m+' '+y;
+  const xi=bbData.findIndex(r=>r.month===mstr);
+  if(xi>=0)bbData[xi]={month:mstr,tc,tt,sc,st};else bbData.push({month:mstr,tc,tt,sc,st});
+  ['bb-tc','bb-tt','bb-sc','bb-st'].forEach(id=>document.getElementById(id).value='');
+  showToast('toast2');
+}
+function exportCSV(){
+  const h='วันที่,ชื่อหมอ,ประเภท,ชนิดเลือด,จำนวน\n';
+  const rows=newEntries.map(e=>`${e.date},${e.doctor},${e.type},${e.blood_type},${e.qty}`).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+h+rows],{type:'text/csv;charset=utf-8'}));
+  a.download='bloodbank_entries.csv';a.click();
+}
+function showToast(id){const t=document.getElementById(id);t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+// ---- UPLOAD ----
+function onDrag(e,z){e.preventDefault();document.getElementById('uz-'+z).classList.add('drag');}
+function onDragLeave(z){document.getElementById('uz-'+z).classList.remove('drag');}
+function onDrop(e,z){e.preventDefault();onDragLeave(z);parseFile({files:e.dataTransfer.files},z);}
+function parseFile(inp,zone){
+  Array.from(inp.files).forEach(file=>{
+    const r=new FileReader();
+    r.onload=e=>{
+      try{const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+        if(zone==='bb')parseBB(wb,file.name);else parseSur(wb,file.name);
+      }catch(err){logUp(zone,file.name,false,'อ่านไฟล์ไม่ได้: '+err.message);}
+    };
+    r.readAsArrayBuffer(file);
+  });
+}
+function parseBB(wb,fname){
+  let imp=0,skip=0;
+  const moMap={10:'ต.ค.',11:'พ.ย.',12:'ธ.ค.',1:'ม.ค.',2:'ก.พ.',3:'มี.ค.',4:'เม.ย.',5:'พ.ค.',6:'มิ.ย.',7:'ก.ค.',8:'ส.ค.',9:'ก.ย.'};
+  wb.SheetNames.forEach(sn=>{
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null});
+    rows.forEach(row=>{
+      let mstr=null;
+      const c=row[0];if(!c)return;
+      const s=String(c).trim();
+      const m=s.match(/([ก-ๆ]+\.?\s*\d{4})/);
+      if(m)mstr=m[1].replace(/\s+/,' ').trim();
+      if(!mstr&&c instanceof Date){const mo=c.getMonth()+1,yr=c.getFullYear();mstr=(moMap[mo]||'')+' '+(yr+543);}
+      if(!mstr)return;
+      const tc=parseFloat(row[1]),tt=parseFloat(row[2]);
+      if(isNaN(tc)||isNaN(tt)||tc<=0||tt<=0){skip++;return;}
+      const sc=isNaN(parseFloat(row[3]))?null:Math.round(parseFloat(row[3]));
+      const st=isNaN(parseFloat(row[4]))?null:Math.round(parseFloat(row[4]));
+      const xi=bbData.findIndex(r=>r.month===mstr);
+      const ent={month:mstr,tc:Math.round(tc),tt:Math.round(tt),sc,st};
+      if(xi>=0)bbData[xi]=ent;else bbData.push(ent);
+      imp++;
+    });
+  });
+  const ORD=['ต.ค.','พ.ย.','ธ.ค.','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.'];
+  bbData.sort((a,b)=>{const[am,ay]=a.month.split(' '),[bm,by]=b.month.split(' ');if(ay!==by)return+ay-+by;return ORD.indexOf(am.trim())-ORD.indexOf(bm.trim());});
+  logUp('bb',fname,imp>0,'นำเข้า '+imp+' เดือน · ข้าม '+skip+' แถว');
+  renderUpload();
+}
+function parseSur(wb,fname){
+  let imp=0;
+  wb.SheetNames.forEach(sn=>{
+    if(/สรุป/.test(sn))return;
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null,cellDates:true});
+    rows.forEach(row=>{
+      const dc2=row[0],docC=row[1],typeC=row[2],qtyC=row[4];
+      if(!dc2||!docC||!typeC||!qtyC)return;
+      const type=String(typeC).trim();
+      if(type!=='จอง'&&type!=='จ่าย')return;
+      const qty=+qtyC;if(!qty||isNaN(qty))return;
+      const doctor=String(docC).trim();
+      let mKey=null;
+      if(dc2 instanceof Date){const y=dc2.getFullYear(),m=String(dc2.getMonth()+1).padStart(2,'0');mKey=y+'-'+m;}
+      else{const ds=String(dc2).trim();const mp=ds.match(/(\d{4})[/-](\d{2})/);if(mp)mKey=mp[1]+'-'+mp[2];}
+      if(!mKey)return;
+      const ex=docData.find(d=>d.doctor===doctor);
+      if(ex){if(type==='จอง')ex.jong+=qty;else ex.jai+=qty;}
+      else docData.push({doctor,jong:type==='จอง'?qty:0,jai:type==='จ่าย'?qty:0});
+      const em=moData.find(r=>r.m===mKey);
+      if(em){if(type==='จอง')em.jong+=qty;else em.jai+=qty;}
+      else moData.push({m:mKey,jong:type==='จอง'?qty:0,jai:type==='จ่าย'?qty:0});
+      imp++;
+    });
+  });
+  logUp('sur',fname,imp>0,'นำเข้า '+imp+' รายการ');
+  renderUpload();
+}
+const upLogs={};
+function logUp(zone,fname,ok,msg){
+  if(!upLogs[zone])upLogs[zone]=[];
+  upLogs[zone].push({fname,ok,msg});
+  document.getElementById('up-'+zone+'-log').innerHTML=upLogs[zone].map(l=>`<div class="up-item"><span>${l.ok?'✅':'❌'}</span><span class="up-item-name">${l.fname}</span><span class="${l.ok?'up-item-stat':'up-item-err'}">${l.msg}</span></div>`).join('');
+}
+function resetData(){
+  if(!confirm('รีเซ็ตข้อมูลทั้งหมด?'))return;
+  bbData=JSON.parse(JSON.stringify(INIT_BB));
+  docData=JSON.parse(JSON.stringify(INIT_DOC));
+  moData=JSON.parse(JSON.stringify(INIT_MO));
+  upLogs.bb=[];upLogs.sur=[];
+  document.getElementById('up-bb-log').innerHTML='';
+  document.getElementById('up-sur-log').innerHTML='';
+  renderUpload();
+}
+function renderUpload(){
+  const d=bb();
+  document.getElementById('data-summary').textContent=`${d.length} เดือน BloodBank · ${docData.length} แพทย์ · ${moData.length} เดือนผ่าตัด`;
+  document.getElementById('tbl-current').innerHTML=`<table>
+    <thead><tr><th>เดือน</th><th>Total Cross.</th><th>Total Trans.</th><th>C/T Overall</th><th>Sur Cross.</th><th>Sur Trans.</th><th>C/T Surgery</th></tr></thead>
+    <tbody>${d.map(r=>`<tr><td><strong>${r.month}</strong></td><td style="font-family:var(--mono)">${N(r.tc)}</td><td style="font-family:var(--mono)">${N(r.tt)}</td><td>${bBadge(r.cto)}</td><td style="font-family:var(--mono)">${N(r.sc)}</td><td style="font-family:var(--mono)">${N(r.st)}</td><td>${bBadge(r.cts)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+document.addEventListener('DOMContentLoaded',()=>{renderOverview();renderEntry();renderUpload();});
+</script>
+</body>
+</html>
